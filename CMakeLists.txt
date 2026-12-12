@@ -25,21 +25,22 @@ else ()
 endif ()
 
 add_library(penguin_lib OBJECT
-    Square.cpp
-    Move.cpp
-    Piece.cpp
-    Board.cpp
-    CastlingRights.cpp
-    Fen.cpp
-    PrincipalVariation.cpp
-    Engine.cpp
-    EngineFactory.cpp
-    Uci.cpp
-        Evaluate.cpp Evaluate.h MoveGenerator.cpp MoveGenerator.h)
+    src/Square.cpp
+    src/Move.cpp
+    src/Piece.cpp
+    src/Board.cpp
+    src/CastlingRights.cpp
+    src/Fen.cpp
+    src/PrincipalVariation.cpp
+    src/Engine.cpp
+    src/EngineFactory.cpp
+    src/Uci.cpp
+    src/Evaluate.cpp
+    src/MoveGenerator.cpp)
 
-target_include_directories(penguin_lib PUBLIC .)
+target_include_directories(penguin_lib PUBLIC include)
 
-add_executable(penguin Main.cpp)
+add_executable(penguin src/Main.cpp)
 target_link_libraries(penguin penguin_lib)
 
 include(CTest)

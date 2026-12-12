@@ -4,7 +4,7 @@
 
 CXX      ?= c++
 CXXFLAGS ?= -std=c++20 -Wall -Wextra -pedantic -Werror
-CPPFLAGS ?= -I.
+CPPFLAGS ?= -Iinclude -Isrc
 LDFLAGS  ?=
 LDLIBS   ?=
 
@@ -12,19 +12,19 @@ TARGET  := penguin
 BUILD   := build
 
 SOURCES := \
-	Square.cpp \
-	Move.cpp \
-	Piece.cpp \
-	Board.cpp \
-	CastlingRights.cpp \
-	Fen.cpp \
-	PrincipalVariation.cpp \
-	Engine.cpp \
-	EngineFactory.cpp \
-	Uci.cpp \
-	Evaluate.cpp \
-	MoveGenerator.cpp \
-	Main.cpp
+	src/Square.cpp \
+	src/Move.cpp \
+	src/Piece.cpp \
+	src/Board.cpp \
+	src/CastlingRights.cpp \
+	src/Fen.cpp \
+	src/PrincipalVariation.cpp \
+	src/Engine.cpp \
+	src/EngineFactory.cpp \
+	src/Uci.cpp \
+	src/Evaluate.cpp \
+	src/MoveGenerator.cpp \
+	src/Main.cpp
 
 OBJECTS := $(SOURCES:%.cpp=$(BUILD)/%.o)
 DEPS    := $(OBJECTS:.o=.d)
@@ -37,6 +37,7 @@ $(TARGET): $(OBJECTS)
 	$(CXX) $(LDFLAGS) -o $@ $(OBJECTS) $(LDLIBS)
 
 $(BUILD)/%.o: %.cpp | $(BUILD)
+	mkdir -p $(dir $@)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -MMD -MP -c $< -o $@
 
 $(BUILD):
