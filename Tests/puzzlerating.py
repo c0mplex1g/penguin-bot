@@ -28,7 +28,7 @@ def select_puzzles(player, puzzle_db, num_puzzles, played_puzzles, random):
 
 
 def play_round(player, puzzle_db, num_puzzles, engine,
-               timeout, played_puzzles, random):
+               timeout, played_puzzles, random, depth=None):
     puzzles = select_puzzles(player, puzzle_db, num_puzzles,
                              played_puzzles, random)
     played_puzzles.update(puzzles)
@@ -39,7 +39,7 @@ def play_round(player, puzzle_db, num_puzzles, engine,
               f'with rating {puzzle.rating}... ',
               end='', flush=True)
 
-        result = run_puzzle(puzzle, engine, timeout)
+        result = run_puzzle(puzzle, engine, timeout, depth)
         success = result.is_success()
         outcomes.append(success)
 
@@ -63,6 +63,8 @@ def main():
     parser.add_argument('--puzzles-per-round', type=int, default=5)
     parser.add_argument('--random-seed', type=int, default=0)
     parser.add_argument('--puzzle-db', type=Path, required=True)
+    parser.add_argument('--depth', type=int,
+                        help='Search depth in plies (overrides --timeout)')
     args = parser.parse_args()
 
     with args.puzzle_db.open(newline='') as f:
@@ -80,7 +82,7 @@ def main():
               f'current rating: {round(player.rating)} '
               f'(rd: {round(player.rd)}) ===')
         play_round(player, puzzle_db, args.puzzles_per_round,
-                   args.engine, args.timeout, played_puzzles, random)
+                   args.engine, args.timeout, played_puzzles, random, args.depth)
 
     print(f'Final rating: {round(player.rating)} (rd: {round(player.rd)})')
 

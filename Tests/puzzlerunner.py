@@ -111,7 +111,7 @@ async def create_engine(engine_path):
                 pass
 
 
-async def _run_puzzle(puzzle, engine_path, total_time):
+async def _run_puzzle(puzzle, engine_path, total_time, depth=None):
     start_time = time.time()
 
     moves = puzzle.moves[:]
@@ -122,6 +122,7 @@ async def _run_puzzle(puzzle, engine_path, total_time):
 
     time_limit = chess.engine.Limit()
     use_limit = total_time is not None
+    use_depth = depth is not None
 
     if use_limit:
         time_limit.white_clock = total_time
@@ -130,7 +131,11 @@ async def _run_puzzle(puzzle, engine_path, total_time):
         time_limit.black_inc = 0
         time_limit.remaining_moves = next_multiple(puzzle.num_plies() // 2, 5)
         time_left = total_time
-    else:
+
+    if use_depth:
+        time_limit.depth = depth
+
+    if not use_limit:
         time_left = None
 
     async with create_engine(engine_path) as engine:
@@ -174,10 +179,10 @@ async def _run_puzzle(puzzle, engine_path, total_time):
     return PuzzleRunSuccess(puzzle)
 
 
-def run_puzzle(puzzle, engine_path, timeout):
+def run_puzzle(puzzle, engine_path, timeout, depth=None):
     async def run():
         try:
-            return await _run_puzzle(puzzle, engine_path, timeout)
+            return await _run_puzzle(puzzle, engine_path, timeout, depth)
         except Exception as e:
             return PuzzleRunException(puzzle, e)
 
@@ -203,6 +208,8 @@ def main():
                         help='Timeout in seconds per puzzle')
     parser.add_argument('--junit', type=Path)
     parser.add_argument('puzzle_dbs', type=Path, nargs='+')
+    parser.add_argument('--depth', type=int,
+                        help='Search depth in plies (overrides --timeout)')
     args = parser.parse_args()
 
     results = defaultdict(list)
@@ -218,7 +225,7 @@ def main():
             for puzzle in puzzles:
                 print(f'Running puzzle {puzzle.puzzle_id} ... ',
                       end='', flush=True)
-                result = run_puzzle(puzzle, args.engine, args.timeout)
+                result = run_puzzle(puzzle, args.engine, args.timeout, args.depth)
                 total_duration += result.duration_sec
                 duration_msg = f'({format_duration(result.duration_sec)})'
 

@@ -15,6 +15,7 @@ struct TimeInfo {
     PlayerTimeInfo white;
     PlayerTimeInfo black;
     std::optional<unsigned> movesToGo;
+    std::optional<int> depth;
 };
 
 #endif

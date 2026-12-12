@@ -250,6 +250,7 @@ static std::optional<T> readValue(std::istream& stream) {
 
 TimeInfo::Optional Uci::readTimeInfo(std::istream& stream) {
     std::optional<unsigned> wtime, winc, btime, binc, movestogo;
+    std::optional<int> depth;
 
     for (std::string command; stream >> command;) {
         auto value = readValue<unsigned>(stream);
@@ -264,11 +265,19 @@ TimeInfo::Optional Uci::readTimeInfo(std::istream& stream) {
             binc = value;
         } else if (command == "movestogo") {
             movestogo = value;
+        } else if (command == "depth") {
+            if (value) {
+                depth = static_cast<int>(*value);
+            }
         } else if (command == "infinite") {
             error("go infinite not supported");
             return std::nullopt;
         }
     }
+
+    TimeInfo timeInfo;
+    timeInfo.movesToGo = movestogo;
+    timeInfo.depth = depth;
 
     if (wtime.has_value() && btime.has_value()) {
         PlayerTimeInfo whiteTime, blackTime;
@@ -276,11 +285,12 @@ TimeInfo::Optional Uci::readTimeInfo(std::istream& stream) {
         whiteTime.increment = std::chrono::milliseconds(winc.value_or(0));
         blackTime.timeLeft = std::chrono::milliseconds(btime.value());
         blackTime.increment = std::chrono::milliseconds(binc.value_or(0));
-
-        TimeInfo timeInfo;
         timeInfo.white = whiteTime;
         timeInfo.black = blackTime;
-        timeInfo.movesToGo = movestogo;
+    }
+
+    // Return a valid TimeInfo if either time controls or a depth limit is given.
+    if (wtime.has_value() || depth.has_value()) {
         return timeInfo;
     } else {
         return std::nullopt;

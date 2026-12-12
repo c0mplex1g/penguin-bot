@@ -74,6 +74,10 @@ class PuzzleDb:
         def generate_puzzles():
             csv_reader = csv.reader(file)
 
+            # The lichess puzzle CSV includes a header row (PuzzleId,FEN,Moves,...).
+            # Skip it so we don't try to parse column names as puzzle data.
+            next(csv_reader, None)
+
             for row in csv_reader:
                 puzzle = Puzzle.from_csv(row)
                 yield puzzle

@@ -74,12 +74,21 @@ PrincipalVariation ChessEngine::iterativeDeepening(const Board &board, const Tim
     bool timeOut = false;
 
     // set depth to 7 if no time info is given
-    if (!timeInfo.has_value())
+    if (!timeInfo.has_value()) {
         maxDepth = 7;
+    } else if (timeInfo->depth.has_value()) {
+        maxDepth = timeInfo->depth.value();
+    }
 
     std::chrono::milliseconds time;
-    if (timeInfo) {
+    bool timeManaged = false;
+    // Time management is active whenever time controls (wtime/btime) are given,
+    // regardless of whether a depth limit is also set.
+    if (timeInfo &&
+        (timeInfo->white.timeLeft.count() > 0 ||
+         timeInfo->black.timeLeft.count() > 0)) {
         time = moveTime(board.turn(), timeInfo.value());
+        timeManaged = true;
     }
 
     for (int i = 1; i <= maxDepth; i++) {
@@ -88,7 +97,7 @@ PrincipalVariation ChessEngine::iterativeDeepening(const Board &board, const Tim
 
         LINE line;
         long newScore;
-        if (timeInfo) {
+        if (timeManaged) {
             auto start = std::chrono::high_resolution_clock::now();
             newScore = negamax(board, i, 0, -INT64_MAX, INT64_MAX, color, &line);
             auto end = std::chrono::high_resolution_clock::now();
@@ -102,7 +111,9 @@ PrincipalVariation ChessEngine::iterativeDeepening(const Board &board, const Tim
         }
 
         // found checkmate, stop looking further
-        if (newScore == INT32_MAX) {
+        // At odd depths the root score is -INT32_MAX (we are mated), at even
+        // depths it is +INT32_MAX (we mate). Check for both.
+        if (newScore == INT32_MAX || newScore == -INT32_MAX) {
             score = i;
             memcpy(&out, &line, sizeof(LINE));
             mate = true;
@@ -168,6 +179,10 @@ long ChessEngine::negamax(const Board &board, int depth, int ply, long alpha, lo
             continue;
 
         // return maximum score if checkmate is found
+        // Return +INT32_MAX from the side-to-move's perspective (we just
+        // checkmated the opponent). The parent will negate it, so the sign
+        // alternates correctly through the tree and the root score always
+        // has the correct sign: +INT32_MAX = we mate, -INT32_MAX = we are mated.
         if (b.isCheckMate(!turn)) {
             pline->cMove = 1;
             pline->argmove[0] = m;

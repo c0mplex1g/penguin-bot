@@ -536,12 +536,127 @@ std::string Board::INITIAL_BOARD_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQK
 
 /*
  * Checks whether the given color is in check for the current board state.
+ *
+ * Instead of generating all enemy-controlled squares (which is expensive),
+ * we directly test whether the king's square is attacked by any enemy piece.
  */
 bool Board::isCheck(PieceColor c) const {
-    U64 enemyControlled = getEnemyControlledSquares(c);
     auto offset = c == PieceColor::White ? 0 : 6;
-    auto king = bitboards[0 + offset];
-    return enemyControlled & king;
+    U64 kingBB = bitboards[0 + offset]; // King
+    if (!kingBB)
+        return false;
+
+    // Find the king's square index.
+    int kingIdx = -1;
+    for (int i = 0; i < NSQ; i++) {
+        if (kingBB & (bit << i)) {
+            kingIdx = i;
+            break;
+        }
+    }
+    if (kingIdx < 0)
+        return false;
+
+    auto kingSquare = Square::fromIndex(kingIdx).value();
+    int kf = kingSquare.file();
+    int kr = kingSquare.rank();
+
+    PieceColor enemy = !c;
+
+    // Helper: look up the piece on a square directly from the bitboards.
+    auto pieceAt = [&](int idx) -> Piece::Optional {
+        for (int i = 0; i < NBB; i++) {
+            if (bitboards[i] & (bit << idx))
+                return bitboardTypes[i];
+        }
+        return std::nullopt;
+    };
+
+    // 1. Adjacent squares: enemy king.
+    // (Knights are checked separately below; a knight on an adjacent square does
+    // not attack the king.)
+    for (int dr = -1; dr <= 1; dr++) {
+        for (int df = -1; df <= 1; df++) {
+            if (dr == 0 && df == 0)
+                continue;
+            int nf = kf + df, nr = kr + dr;
+            if (nf < 0 || nf > 7 || nr < 0 || nr > 7)
+                continue;
+            auto p = pieceAt(nf + 8 * nr);
+            if (p && p->color() == enemy && p->type() == PieceType::King)
+                return true;
+        }
+    }
+
+    // 2. Knight attacks from up to 8 squares.
+    static const int knightDelta[8][2] = {
+        {-2, -1}, {-2, 1}, {-1, -2}, {-1, 2},
+        {1, -2}, {1, 2}, {2, -1}, {2, 1}
+    };
+    for (auto &d : knightDelta) {
+        int nf = kf + d[0], nr = kr + d[1];
+        if (nf < 0 || nf > 7 || nr < 0 || nr > 7)
+            continue;
+        auto p = pieceAt(nf + 8 * nr);
+        if (p && p->color() == enemy && p->type() == PieceType::Knight)
+            return true;
+    }
+
+    // 3. Pawn attacks.
+    if (enemy == PieceColor::White) {
+        // White pawn attacks one rank "up" (toward higher rank index).
+        int pr = kr - 1;
+        if (pr >= 0) {
+            for (int df : {-1, 1}) {
+                int nf = kf + df;
+                if (nf < 0 || nf > 7)
+                    continue;
+                auto p = pieceAt(nf + 8 * pr);
+                if (p && p->color() == enemy && p->type() == PieceType::Pawn)
+                    return true;
+            }
+        }
+    } else {
+        // Black pawn attacks one rank "down" (toward lower rank index).
+        int pr = kr + 1;
+        if (pr <= 7) {
+            for (int df : {-1, 1}) {
+                int nf = kf + df;
+                if (nf < 0 || nf > 7)
+                    continue;
+                auto p = pieceAt(nf + 8 * pr);
+                if (p && p->color() == enemy && p->type() == PieceType::Pawn)
+                    return true;
+            }
+        }
+    }
+
+    // 4. Sliding attacks along the 8 rays from the king.
+    static const int rays[8][2] = {
+        {-1, -1}, {-1, 1}, {1, -1}, {1, 1},   // diagonals  (bishop / queen)
+        {-1, 0}, {1, 0}, {0, -1}, {0, 1}      // orthogonals (rook / queen)
+    };
+    for (auto &ray : rays) {
+        bool diagonal = (ray[0] != 0 && ray[1] != 0);
+        int nf = kf + ray[0], nr = kr + ray[1];
+        while (nf >= 0 && nf <= 7 && nr >= 0 && nr <= 7) {
+            auto p = pieceAt(nf + 8 * nr);
+            if (p) {
+                if (p->color() == enemy) {
+                    PieceType t = p->type();
+                    if (diagonal && (t == PieceType::Bishop || t == PieceType::Queen))
+                        return true;
+                    if (!diagonal && (t == PieceType::Rook || t == PieceType::Queen))
+                        return true;
+                }
+                break; // Blocked by the first piece encountered.
+            }
+            nf += ray[0];
+            nr += ray[1];
+        }
+    }
+
+    return false;
 }
 
 /*
