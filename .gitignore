@@ -24,7 +24,7 @@ Tests/tests_include-b12d07c.cmake
 build.ninja
 compile_commands.json
 DartConfiguration.tcl
-README.md
+.DS_STORE
 
 *.csv
 *.zst
